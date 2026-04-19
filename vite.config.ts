@@ -17,5 +17,11 @@ export default defineConfig(({ mode }) => ({
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
+    // @monaco-editor/react must use the same React instance as the app or hooks throw
+    // ("Invalid hook call" / Cannot read properties of null (reading 'useState')).
+    dedupe: ["react", "react-dom"],
+  },
+  optimizeDeps: {
+    include: ["@monaco-editor/react", "monaco-editor"],
   },
 }));

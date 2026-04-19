@@ -1,17 +1,79 @@
 """
 Authentication routes
 """
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from datetime import timedelta
 
 from app.database import get_db
 from app.models import User
-from app.schemas import LoginRequest, UserCreate, Token, UserResponse, GoogleLoginRequest
-from app.utils import hash_password, verify_password, create_access_token, decode_google_token
+from app.schemas import LoginRequest, UserCreate, Token, UserResponse, GoogleLoginRequest, RefreshTokenRequest
+from app.utils import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    create_refresh_token,
+    decode_google_token,
+    verify_refresh_token,
+    verify_token,
+    TOKEN_BLACKLIST,
+)
 from app.config import settings
 
 router = APIRouter()
+
+oauth2_scheme = HTTPBearer()
+oauth2_scheme_optional = HTTPBearer(auto_error=False)
+
+
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    token = credentials.credentials
+    payload = verify_token(token)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user_id: int = payload.get("user_id")
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return user
+
+
+async def get_current_user_optional(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(oauth2_scheme_optional),
+    db: Session = Depends(get_db),
+) -> Optional[User]:
+    if credentials is None:
+        return None
+    payload = verify_token(credentials.credentials)
+    if payload is None:
+        return None
+    user_id = payload.get("user_id")
+    if user_id is None:
+        return None
+    return db.query(User).filter(User.id == user_id).first()
 
 @router.post("/register", response_model=Token)
 async def register(user_data: UserCreate, db: Session = Depends(get_db)):
@@ -40,9 +102,13 @@ async def register(user_data: UserCreate, db: Session = Depends(get_db)):
     access_token = create_access_token(
         data={"sub": db_user.email, "user_id": db_user.id}
     )
+    refresh_token = create_refresh_token(
+        data={"sub": db_user.email, "user_id": db_user.id}
+    )
     
     return {
         "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "user": UserResponse.from_orm(db_user)
     }
@@ -75,9 +141,13 @@ async def login(credentials: LoginRequest, db: Session = Depends(get_db)):
     access_token = create_access_token(
         data={"sub": user.email, "user_id": user.id}
     )
+    refresh_token = create_refresh_token(
+        data={"sub": user.email, "user_id": user.id}
+    )
     
     return {
         "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "user": UserResponse.from_orm(user)
     }
@@ -123,9 +193,13 @@ async def google_login(request: GoogleLoginRequest, db: Session = Depends(get_db
         access_token = create_access_token(
             data={"sub": user.email, "user_id": user.id}
         )
+        refresh_token = create_refresh_token(
+            data={"sub": user.email, "user_id": user.id}
+        )
         
         return {
             "access_token": access_token,
+            "refresh_token": refresh_token,
             "token_type": "bearer",
             "user": UserResponse.from_orm(user)
         }
@@ -139,57 +213,40 @@ async def google_login(request: GoogleLoginRequest, db: Session = Depends(get_db
         )
 
 @router.post("/refresh")
-async def refresh_token(current_user: User = Depends(get_current_user)):
+async def refresh_token(request: RefreshTokenRequest, db: Session = Depends(get_db)):
     """Refresh access token"""
+    payload = verify_refresh_token(request.refresh_token)
+    if not payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token"
+        )
+    
+    user_id = payload.get("user_id")
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or inactive"
+        )
+        
     access_token = create_access_token(
-        data={"sub": current_user.email, "user_id": current_user.id}
+        data={"sub": user.email, "user_id": user.id}
     )
+    
     return {
         "access_token": access_token,
         "token_type": "bearer"
     }
 
+@router.post("/logout")
+async def logout(request: RefreshTokenRequest):
+    """Logout current user (blacklist refresh token)"""
+    # Specifically blacklisting the refresh token. The client deletes both.
+    TOKEN_BLACKLIST.add(request.refresh_token)
+    return {"message": "Successfully logged out"}
+
 @router.get("/me", response_model=UserResponse)
 async def get_current_user_info(current_user: User = Depends(get_current_user)):
     """Get current user info"""
     return UserResponse.from_orm(current_user)
-
-# Dependency to get current user from JWT
-async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
-    """
-    Dependency to extract and validate JWT token
-    """
-    from fastapi.security import HTTPBearer, HTTPAuthCredentials
-    
-    credentials: HTTPAuthCredentials = token
-    token = credentials.credentials
-    
-    payload = verify_token(token)
-    if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
-    
-    user_id: int = payload.get("user_id")
-    if user_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
-    
-    user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
-            headers={"WWW-Authenticate": "Bearer"}
-        )
-    
-    return user
-
-# OAuth2 scheme
-from fastapi.security import HTTPBearer
-oauth2_scheme = HTTPBearer()

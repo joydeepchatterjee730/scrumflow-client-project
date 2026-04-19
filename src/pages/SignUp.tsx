@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Zap, Plus, X } from "lucide-react";
 import { useAuth, type AppRole, type ProficiencyLevel, type UserSkill } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { AuthShell, AuthBrandLink } from "@/components/auth/AuthShell";
+import { cn } from "@/lib/utils";
 
 const SKILL_OPTIONS = [
   "React", "TypeScript", "Node.js", "Python", "Java", "Go", "Rust",
@@ -52,12 +54,12 @@ export default function SignUp() {
 
   const addSkill = () => {
     if (!newSkill.trim()) return;
-    if (skills.find(s => s.name === newSkill)) return;
+    if (skills.find((s) => s.name === newSkill)) return;
     setSkills([...skills, { name: newSkill, proficiency: newProficiency }]);
     setNewSkill("");
   };
 
-  const removeSkill = (name: string) => setSkills(skills.filter(s => s.name !== name));
+  const removeSkill = (name: string) => setSkills(skills.filter((s) => s.name !== name));
 
   const canProceedStep1 = fullName.trim() && email.trim() && password.length >= 6 && phone.trim() && address.trim();
   const canProceedStep2 = role !== "" && skills.length > 0;
@@ -86,12 +88,27 @@ export default function SignUp() {
 
     setLoading(true);
     setTimeout(() => {
-      const ok = signUp({
-        fullName, email, phone, countryCode, address, role: role as AppRole, skills,
-        yearsOfExperience, githubUrl, portfolioUrl,
-        availability: "open", profilePicture: "", isPublic: true,
-        hourlyRate: 0, bio: "", services: [],
-      }, password);
+      const ok = signUp(
+        {
+          fullName,
+          email,
+          phone,
+          countryCode,
+          address,
+          role: role as AppRole,
+          skills,
+          yearsOfExperience,
+          githubUrl,
+          portfolioUrl,
+          availability: "open",
+          profilePicture: "",
+          isPublic: true,
+          hourlyRate: 0,
+          bio: "",
+          services: [],
+        },
+        password,
+      );
       setLoading(false);
       if (ok) {
         toast({ title: "Account created" });
@@ -105,56 +122,100 @@ export default function SignUp() {
   const stepLabels = ["Personal Details", "Role & Skills", "Professional Links"];
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-8">
-      <Card className="w-full max-w-lg">
-        <CardHeader className="text-center space-y-2">
-          <Link to="/landing" className="flex items-center justify-center gap-2 mb-2">
-            <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center">
-              <Zap className="w-4 h-4 text-primary-foreground" />
-            </div>
-            <span className="font-bold text-lg">ScrumFlow</span>
-          </Link>
-          <CardTitle className="text-xl">Create your account</CardTitle>
-          <CardDescription>Step {step} of 3 — {stepLabels[step - 1]}</CardDescription>
-          <div className="flex gap-2 justify-center pt-2">
-            {[1, 2, 3].map(s => (
-              <div key={s} className={`h-1.5 w-16 rounded-full ${s <= step ? "bg-primary" : "bg-muted"}`} />
+    <AuthShell maxWidthClassName="max-w-lg">
+      <Card
+        className={cn(
+          "w-full animate-slide-in rounded-2xl border border-border/60 bg-card/75 shadow-2xl shadow-primary/5 backdrop-blur-2xl",
+          "dark:border-white/10 dark:bg-card/55",
+        )}
+      >
+        <CardHeader className="space-y-4 pb-2 text-center">
+          <div className="flex justify-center">
+            <AuthBrandLink />
+          </div>
+          <div>
+            <CardTitle className="text-2xl font-semibold tracking-tight">Create your account</CardTitle>
+            <CardDescription className="text-base">
+              Step {step} of 3 — {stepLabels[step - 1]}
+            </CardDescription>
+          </div>
+          <div className="flex justify-center gap-2 pt-1">
+            {[1, 2, 3].map((s) => (
+              <div
+                key={s}
+                className={cn(
+                  "h-1.5 rounded-full transition-all duration-500",
+                  s <= step ? "w-10 bg-gradient-to-r from-primary to-accent" : "w-8 bg-muted",
+                )}
+              />
             ))}
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-5 pt-2">
           <form onSubmit={handleSubmit} className="space-y-4">
             {step === 1 && (
               <>
                 <div className="space-y-2">
-                  <Label>Full Name *</Label>
-                  <Input required value={fullName} onChange={e => setFullName(e.target.value)} />
+                  <Label>Full name *</Label>
+                  <Input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="h-11 rounded-xl border-border/80 bg-background/50"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Email *</Label>
-                  <Input type="email" required value={email} onChange={e => setEmail(e.target.value)} />
+                  <Input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="h-11 rounded-xl border-border/80 bg-background/50"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Password *</Label>
-                  <Input type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)} />
+                  <Input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="h-11 rounded-xl border-border/80 bg-background/50"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Phone *</Label>
                   <div className="flex gap-2">
                     <Select value={countryCode} onValueChange={setCountryCode}>
-                      <SelectTrigger className="w-24"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {["+1", "+44", "+91", "+49", "+33", "+81", "+86", "+61"].map(c => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                      <SelectTrigger className="h-11 w-24 rounded-xl">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        {["+1", "+44", "+91", "+49", "+33", "+81", "+86", "+61"].map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {c}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    <Input required value={phone} onChange={e => setPhone(e.target.value)} className="flex-1" />
+                    <Input
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="h-11 flex-1 rounded-xl border-border/80 bg-background/50"
+                    />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Residential Address *</Label>
-                  <Input required value={address} onChange={e => setAddress(e.target.value)} />
+                  <Label>Residential address *</Label>
+                  <Input
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className="h-11 rounded-xl border-border/80 bg-background/50"
+                  />
                 </div>
               </>
             )}
@@ -162,55 +223,76 @@ export default function SignUp() {
             {step === 2 && (
               <>
                 <div className="space-y-3">
-                  <Label>Primary Role *</Label>
+                  <Label>Primary role *</Label>
                   <div className="grid gap-2">
-                    {ROLE_OPTIONS.map(opt => (
+                    {ROLE_OPTIONS.map((opt) => (
                       <button
                         key={opt.value}
                         type="button"
                         onClick={() => setRole(opt.value)}
-                        className={`flex flex-col items-start p-3 rounded-lg border text-left transition-colors ${
+                        className={cn(
+                          "flex flex-col items-start rounded-xl border p-4 text-left transition-all duration-200",
                           role === opt.value
-                            ? "border-primary bg-primary/5"
-                            : "border-border hover:border-muted-foreground/40"
-                        }`}
+                            ? "border-primary/60 bg-primary/5 shadow-[0_0_0_1px_hsl(var(--primary)/0.25)]"
+                            : "border-border/60 bg-background/30 hover:border-primary/25 hover:bg-muted/40",
+                        )}
                       >
-                        <span className="text-sm font-medium">{opt.label}</span>
+                        <span className="text-sm font-semibold">{opt.label}</span>
                         <span className="text-xs text-muted-foreground">{opt.description}</span>
                       </button>
                     ))}
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Years of Experience *</Label>
-                  <Input type="number" min={0} max={50} required value={yearsOfExperience} onChange={e => setYearsOfExperience(Number(e.target.value))} />
+                  <Label>Years of experience *</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={50}
+                    required
+                    value={yearsOfExperience}
+                    onChange={(e) => setYearsOfExperience(Number(e.target.value))}
+                    className="h-11 rounded-xl border-border/80 bg-background/50"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label>Skills *</Label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Select value={newSkill} onValueChange={setNewSkill}>
-                      <SelectTrigger className="flex-1"><SelectValue placeholder="Select skill" /></SelectTrigger>
-                      <SelectContent>
-                        {SKILL_OPTIONS.filter(s => !skills.find(sk => sk.name === s)).map(s => (
-                          <SelectItem key={s} value={s}>{s}</SelectItem>
+                      <SelectTrigger className="h-11 min-w-[140px] flex-1 rounded-xl">
+                        <SelectValue placeholder="Select skill" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        {SKILL_OPTIONS.filter((s) => !skills.find((sk) => sk.name === s)).map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    <Select value={newProficiency} onValueChange={v => setNewProficiency(v as ProficiencyLevel)}>
-                      <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
-                      <SelectContent>
+                    <Select value={newProficiency} onValueChange={(v) => setNewProficiency(v as ProficiencyLevel)}>
+                      <SelectTrigger className="h-11 w-[9.5rem] rounded-xl">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
                         {Object.entries(PROFICIENCY_LABELS).map(([k, v]) => (
-                          <SelectItem key={k} value={k}>{v}</SelectItem>
+                          <SelectItem key={k} value={k}>
+                            {v}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
-                    <Button type="button" variant="outline" size="icon" onClick={addSkill}><Plus className="w-4 h-4" /></Button>
+                    <Button type="button" variant="secondary" size="icon" className="h-11 w-11 shrink-0 rounded-xl" onClick={addSkill}>
+                      <Plus className="h-4 w-4" />
+                    </Button>
                   </div>
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {skills.map(s => (
-                      <Badge key={s.name} variant="secondary" className="gap-1">
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {skills.map((s) => (
+                      <Badge key={s.name} variant="secondary" className="gap-1 rounded-lg px-2.5 py-1">
                         {s.name} · {PROFICIENCY_LABELS[s.proficiency]}
-                        <button type="button" onClick={() => removeSkill(s.name)}><X className="w-3 h-3" /></button>
+                        <button type="button" onClick={() => removeSkill(s.name)} aria-label={`Remove ${s.name}`}>
+                          <X className="h-3 w-3" />
+                        </button>
                       </Badge>
                     ))}
                   </div>
@@ -221,42 +303,68 @@ export default function SignUp() {
             {step === 3 && (
               <>
                 <div className="space-y-2">
-                  <Label>GitHub Profile URL {role === "developer" ? "*" : "(optional)"}</Label>
-                  <Input value={githubUrl} onChange={e => setGithubUrl(e.target.value)}
+                  <Label>GitHub profile URL {role === "developer" ? "*" : "(optional)"}</Label>
+                  <Input
+                    value={githubUrl}
+                    onChange={(e) => setGithubUrl(e.target.value)}
                     placeholder="https://github.com/username"
-                    required={role === "developer"} />
+                    required={role === "developer"}
+                    className="h-11 rounded-xl border-border/80 bg-background/50"
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label>Portfolio Website (optional)</Label>
-                  <Input value={portfolioUrl} onChange={e => setPortfolioUrl(e.target.value)} placeholder="https://yoursite.com" />
+                  <Label>Portfolio website (optional)</Label>
+                  <Input
+                    value={portfolioUrl}
+                    onChange={(e) => setPortfolioUrl(e.target.value)}
+                    placeholder="https://yoursite.com"
+                    className="h-11 rounded-xl border-border/80 bg-background/50"
+                  />
                 </div>
-                <div className="rounded-lg border p-4 bg-muted/50 space-y-2">
-                  <p className="text-sm font-medium">Account Summary</p>
+                <div className="space-y-3 rounded-2xl border border-border/60 bg-muted/30 p-4 backdrop-blur-sm">
+                  <p className="text-sm font-semibold">Summary</p>
                   <p className="text-sm text-muted-foreground">
-                    {fullName} · {ROLE_OPTIONS.find(r => r.value === role)?.label} · {yearsOfExperience} yrs
+                    {fullName} · {ROLE_OPTIONS.find((r) => r.value === role)?.label} · {yearsOfExperience} yrs
                   </p>
-                  <div className="flex flex-wrap gap-1">
-                    {skills.map(s => <Badge key={s.name} variant="outline" className="text-xs">{s.name}</Badge>)}
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.map((s) => (
+                      <Badge key={s.name} variant="outline" className="rounded-md text-xs">
+                        {s.name}
+                      </Badge>
+                    ))}
                   </div>
                 </div>
               </>
             )}
 
-            <div className="flex gap-3">
+            <div className="flex gap-3 pt-1">
               {step > 1 && (
-                <Button type="button" variant="outline" className="flex-1" onClick={() => setStep(step - 1)}>Back</Button>
+                <Button type="button" variant="outline" className="h-11 flex-1 rounded-xl" onClick={() => setStep(step - 1)}>
+                  Back
+                </Button>
               )}
-              <Button type="submit" className="flex-1" disabled={loading || (step === 1 && !canProceedStep1) || (step === 2 && !canProceedStep2)}>
-                {loading ? "Creating account..." : step < 3 ? "Continue" : "Create Account"}
+              <Button
+                type="submit"
+                className="h-11 flex-1 rounded-xl bg-gradient-to-r from-primary to-primary/90 font-semibold shadow-lg shadow-primary/20"
+                disabled={loading || (step === 1 && !canProceedStep1) || (step === 2 && !canProceedStep2)}
+              >
+                {loading ? "Creating account…" : step < 3 ? "Continue" : "Create account"}
               </Button>
             </div>
           </form>
-          <p className="text-center text-sm text-muted-foreground mt-4">
+          <p className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link to="/signin" className="text-primary hover:underline font-medium">Sign In</Link>
+            <Link to="/signin" className="font-semibold text-primary underline-offset-4 hover:underline">
+              Sign in
+            </Link>
           </p>
         </CardContent>
       </Card>
-    </div>
+
+      <p className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+        <Zap className="h-3.5 w-3.5 text-primary" />
+        Trusted by teams shipping with ScrumFlow
+      </p>
+    </AuthShell>
   );
 }

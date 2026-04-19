@@ -1,3 +1,7 @@
+/**
+ * @deprecated Home route now uses `ScrumMasterDashboard` via `RoleHome`.
+ * Kept for reference or deep links; new work should go to `pages/dashboards/`.
+ */
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,12 +15,14 @@ import {
   CheckCircle2, Clock, AlertCircle, ListTodo, Users, Plus,
 } from "lucide-react";
 import { useProject } from "@/contexts/ProjectContext";
+import { useActiveProject } from "@/contexts/ActiveProjectContext";
 import { EmptyState } from "@/components/EmptyState";
 import { CreateTaskDialog } from "@/components/dialogs/CreateTaskDialog";
 import { CreateSprintDialog } from "@/components/dialogs/CreateSprintDialog";
 
 export default function Dashboard() {
-  const { tasks, sprints, teamMembers, addTask, addSprint } = useProject();
+  const { tasks, sprints, teamMembers, addSprint } = useProject();
+  const { selectedProjectId, selectedProject } = useActiveProject();
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [showCreateSprint, setShowCreateSprint] = useState(false);
 
@@ -196,9 +202,8 @@ export default function Dashboard() {
       <CreateTaskDialog
         open={showCreateTask}
         onOpenChange={setShowCreateTask}
-        onSubmit={addTask}
-        teamMembers={teamMembers}
-        sprintId={activeSprint?.id}
+        projectId={selectedProjectId}
+        members={selectedProject?.members ?? []}
       />
       <CreateSprintDialog open={showCreateSprint} onOpenChange={setShowCreateSprint} onSubmit={addSprint} />
     </div>

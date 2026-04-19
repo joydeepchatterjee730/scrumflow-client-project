@@ -31,6 +31,7 @@ async def create_project(
 
 @router.get("/", response_model=List[ProjectResponse])
 async def list_projects(
+    skip: int = 0, limit: int = 100,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -39,7 +40,7 @@ async def list_projects(
     projects = db.query(Project).filter(
         (Project.created_by == current_user.id) |
         (Project.members.any(User.id == current_user.id))
-    ).all()
+    ).offset(skip).limit(limit).all()
     return [ProjectResponse.from_orm(p) for p in projects]
 
 @router.get("/{project_id}", response_model=ProjectDetail)

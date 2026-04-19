@@ -1,7 +1,8 @@
 {
-  "name": "vite_react_shadcn_ts",
+  "name": "scrumflow-premium",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
+  "description": "Premium SaaS Agile Project Management Platform with Live Engineering Workspace",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -63,7 +64,9 @@
     "tailwind-merge": "^2.6.0",
     "tailwindcss-animate": "^1.0.7",
     "vaul": "^0.9.9",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "mermaid": "^10.9.3",
+    "@monaco-editor/react": "^4.6.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",

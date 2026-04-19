@@ -1,21 +1,24 @@
 import { useAuth } from "@/contexts/AuthContext";
-import Dashboard from "@/pages/Dashboard";
-import Backlog from "@/pages/Backlog";
-import Board from "@/pages/Board";
+import ProductOwnerDashboard from "@/pages/dashboards/ProductOwnerDashboard";
+import ScrumMasterDashboard from "@/pages/dashboards/ScrumMasterDashboard";
+import DeveloperDashboard from "@/pages/dashboards/DeveloperDashboard";
 
+/**
+ * Role-based home route (`/`): dedicated dashboards per Phase 2 spec.
+ */
 export default function RoleHome() {
   const { user } = useAuth();
-  
+
   switch (user?.role) {
+    case "product_owner":
+      return <ProductOwnerDashboard />;
     case "scrum_master":
     case "admin":
-      return <Dashboard />;
-    case "product_owner":
-      return <Backlog />;
+      return <ScrumMasterDashboard />;
     case "developer":
     case "freelancer":
-      return <Board />;
+      return <DeveloperDashboard />;
     default:
-      return <Dashboard />;
+      return <ScrumMasterDashboard />;
   }
 }

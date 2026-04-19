@@ -1,7 +1,7 @@
 """
 Pydantic schemas for request/response validation
 """
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, List
 from datetime import datetime
 
@@ -45,12 +45,12 @@ class ProfileResponse(ProfileBase):
         from_attributes = True
 
 class UserBase(BaseModel):
-    full_name: str
+    full_name: str = Field(..., min_length=2, max_length=255)
     email: EmailStr
     role: str = "developer"
 
 class UserCreate(UserBase):
-    password: Optional[str] = None
+    password: Optional[str] = Field(None, min_length=8)
 
 class UserResponse(UserBase):
     id: int
@@ -70,8 +70,12 @@ class UserUpdate(BaseModel):
 
 class Token(BaseModel):
     access_token: str
+    refresh_token: str
     token_type: str
     user: UserResponse
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
 
 class TokenData(BaseModel):
     email: Optional[str] = None
@@ -89,8 +93,8 @@ class GoogleLoginRequest(BaseModel):
 # ==================== Project Schemas ====================
 
 class ProjectBase(BaseModel):
-    name: str
-    description: Optional[str] = None
+    name: str = Field(..., min_length=3, max_length=255)
+    description: Optional[str] = Field(None, max_length=2000)
 
 class ProjectCreate(ProjectBase):
     pass
@@ -136,8 +140,8 @@ class SprintDetail(SprintResponse):
 # ==================== Task Schemas ====================
 
 class TaskBase(BaseModel):
-    title: str
-    description: Optional[str] = None
+    title: str = Field(..., min_length=3, max_length=255)
+    description: Optional[str] = Field(None, max_length=2000)
     status: str = "todo"
     priority: str = "medium"
     sprint_id: Optional[int] = None
@@ -167,8 +171,8 @@ class TaskResponse(TaskBase):
 # ==================== Discussion Schemas ====================
 
 class DiscussionBase(BaseModel):
-    title: str
-    content: str
+    title: str = Field(..., min_length=3, max_length=255)
+    content: str = Field(..., min_length=1)
 
 class DiscussionCreate(DiscussionBase):
     project_id: int
@@ -225,6 +229,174 @@ class ServiceApplicationResponse(ServiceApplicationBase):
     
     class Config:
         from_attributes = True
+
+# ==================== Notification Schemas ====================
+
+class NotificationBase(BaseModel):
+    message: str
+    type: str = "info"
+
+class NotificationCreate(NotificationBase):
+    user_id: int
+    project_id: Optional[int] = None
+
+class NotificationResponse(NotificationBase):
+    id: int
+    user_id: int
+    is_read: bool
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+# ==================== File Attachment Schemas ====================
+
+class FileAttachmentBase(BaseModel):
+    file_name: str
+
+class FileAttachmentResponse(FileAttachmentBase):
+    id: int
+    project_id: Optional[int]
+    task_id: Optional[int]
+    file_path: str
+    uploaded_by: int
+    uploaded_at: datetime
+    download_url: Optional[str] = None
+    
+    class Config:
+        from_attributes = True
+
+# ==================== Time Tracking Schemas ====================
+
+class TimeLogBase(BaseModel):
+    start_time: datetime
+    end_time: Optional[datetime] = None
+    duration_seconds: int = 0
+
+class TimeLogCreate(TimeLogBase):
+    task_id: int
+
+class TimeLogUpdate(BaseModel):
+    end_time: Optional[datetime] = None
+    duration_seconds: Optional[int] = None
+
+class TimeLogResponse(TimeLogBase):
+    id: int
+    task_id: int
+    user_id: int
+    
+    class Config:
+        from_attributes = True
+
+class TimerResponse(BaseModel):
+    time_log_id: int
+    task_id: int
+    start_time: datetime
+    is_active: bool
+    duration_seconds: Optional[int] = None
+
+# ==================== Filter Schemas ====================
+
+class TaskFilter(BaseModel):
+    status: Optional[str] = None
+    priority: Optional[str] = None
+    assignee_id: Optional[int] = None
+    sprint_id: Optional[int] = None
+
+class ProjectFilter(BaseModel):
+    created_by: Optional[int] = None
+    member_id: Optional[int] = None
+
+# ==================== GitHub Integration Schemas ====================
+
+class ConnectedRepositoryBase(BaseModel):
+    repository_url: str
+    access_token: str
+    webhook_secret: str
+
+class ConnectedRepositoryCreate(ConnectedRepositoryBase):
+    project_id: int
+
+class ConnectedRepositoryResponse(ConnectedRepositoryBase):
+    id: int
+    project_id: int
+    repository_name: str
+    owner: str
+    branch: str
+    is_active: bool
+    last_sync: Optional[datetime]
+    created_at: datetime
+    updated_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class CommitBase(BaseModel):
+    commit_hash: str
+    author_name: str
+    author_email: str
+    message: str
+    commit_date: datetime
+    additions: int
+    deletions: int
+    changed_files: int
+    branch: str
+
+class CommitResponse(CommitBase):
+    id: int
+    repository_id: int
+    
+    class Config:
+        from_attributes = True
+
+class FileChangeBase(BaseModel):
+    file_path: str
+    file_name: str
+    change_type: str
+    additions: int
+    deletions: int
+    programming_language: Optional[str]
+
+class FileChangeResponse(FileChangeBase):
+    id: int
+    repository_id: int
+    commit_id: int
+    
+    class Config:
+        from_attributes = True
+
+class ArchitectureSnapshotResponse(BaseModel):
+    id: int
+    project_id: int
+    repository_id: int
+    commit_hash: str
+    snapshot_data: dict
+    tech_stack: List[str]
+    created_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class ProjectMetricResponse(BaseModel):
+    id: int
+    project_id: int
+    repository_id: int
+    metric_type: str
+    metric_value: float
+    metric_data: Optional[dict]
+    recorded_at: datetime
+    
+    class Config:
+        from_attributes = True
+
+class WorkspaceDataResponse(BaseModel):
+    project: dict
+    repository: ConnectedRepositoryResponse
+    commits: List[CommitResponse]
+    architecture: Optional[ArchitectureSnapshotResponse]
+    metrics: List[ProjectMetricResponse]
+    recent_changes: List[FileChangeResponse]
+    user_role: str
 
 # Update forward references
 ProjectDetail.model_rebuild()

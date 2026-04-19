@@ -1,54 +1,70 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Zap, Code, Users, ClipboardList, Briefcase, ShieldCheck } from "lucide-react";
-import { useAuth, AppRole } from "@/contexts/AuthContext";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { LucideIcon } from "lucide-react";
+import {
+  Zap,
+  Code2,
+  ClipboardList,
+  UsersRound,
+  Briefcase,
+  ShieldCheck,
+  ArrowRight,
+  Sparkles,
+} from "lucide-react";
+import { useAuth, type AppRole } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { AuthShell, AuthBrandLink } from "@/components/auth/AuthShell";
+import { cn } from "@/lib/utils";
 
 interface RoleOption {
   role: AppRole;
   title: string;
   description: string;
-  icon: React.ReactNode;
-  color: string;
+  icon: LucideIcon;
+  /** gradient accent for icon tile */
+  accent: string;
 }
 
-const roleOptions: RoleOption[] = [
-  {
-    role: "developer",
-    title: "Developer",
-    description: "Build and implement features, manage code repositories",
-    icon: <Code className="w-6 h-6" />,
-    color: "bg-blue-50 border-blue-200 hover:bg-blue-100",
-  },
+const primaryRoles: RoleOption[] = [
   {
     role: "product_owner",
     title: "Product Owner",
-    description: "Define product vision, manage backlog and priorities",
-    icon: <ClipboardList className="w-6 h-6" />,
-    color: "bg-purple-50 border-purple-200 hover:bg-purple-100",
+    description: "Own the roadmap, prioritize the backlog, and align delivery with customer value.",
+    icon: ClipboardList,
+    accent: "from-violet-500/90 to-fuchsia-600/90",
   },
   {
     role: "scrum_master",
     title: "Scrum Master",
-    description: "Facilitate sprints, remove blockers, coach the team",
-    icon: <Users className="w-6 h-6" />,
-    color: "bg-green-50 border-green-200 hover:bg-green-100",
+    description: "Facilitate sprints, clear blockers, and help the team ship with predictable rhythm.",
+    icon: UsersRound,
+    accent: "from-emerald-500/90 to-teal-600/90",
   },
+  {
+    role: "developer",
+    title: "Developer",
+    description: "Build features, review code, and collaborate across tasks, PRs, and the live workspace.",
+    icon: Code2,
+    accent: "from-sky-500/90 to-blue-600/90",
+  },
+];
+
+const secondaryRoles: RoleOption[] = [
   {
     role: "freelancer",
     title: "Freelancer",
-    description: "Contribute specialized skills to projects",
-    icon: <Briefcase className="w-6 h-6" />,
-    color: "bg-amber-50 border-amber-200 hover:bg-amber-100",
+    description: "Pick up scoped work and collaborate through the marketplace.",
+    icon: Briefcase,
+    accent: "from-amber-500/90 to-orange-600/90",
   },
   {
     role: "admin",
     title: "Administrator",
-    description: "Manage platform, users, and system settings",
-    icon: <ShieldCheck className="w-6 h-6" />,
-    color: "bg-red-50 border-red-200 hover:bg-red-100",
+    description: "Manage workspace settings, members, and integrations.",
+    icon: ShieldCheck,
+    accent: "from-rose-500/90 to-red-600/90",
   },
 ];
 
@@ -59,16 +75,17 @@ export default function SelectRole() {
   const navigate = useNavigate();
   const { toast } = useToast();
 
-  if (!user) {
-    navigate("/signin", { replace: true });
-    return null;
-  }
+  useEffect(() => {
+    if (!user) navigate("/signin", { replace: true });
+  }, [user, navigate]);
 
-  const handleSelectRole = async () => {
+  if (!user) return null;
+
+  const handleContinue = () => {
     if (!selectedRole) {
       toast({
-        title: "Select a role",
-        description: "Please choose a role to continue",
+        title: "Choose a role",
+        description: "Select the role that best matches how you’ll use ScrumFlow.",
         variant: "destructive",
       });
       return;
@@ -76,81 +93,146 @@ export default function SelectRole() {
 
     setLoading(true);
     try {
-      // Update user profile with selected role
       updateProfile({ role: selectedRole });
-      
+      const label = [...primaryRoles, ...secondaryRoles].find((r) => r.role === selectedRole)?.title ?? selectedRole;
       toast({
-        title: "Role selected",
-        description: `Welcome, ${user.fullName}! You're set up as a ${selectedRole.replace("_", " ")}`,
+        title: "You’re all set",
+        description: `Welcome — ${label}`,
       });
-
-      // Redirect to home (RoleHome will handle role-based routing)
-      setTimeout(() => navigate("/", { replace: true }), 500);
+      setLoading(false);
+      setTimeout(() => navigate("/", { replace: true }), 400);
     } catch (err) {
-      console.error("Failed to select role", err);
+      console.error(err);
       toast({
-        title: "Error",
-        description: "Failed to save your role selection",
+        title: "Something went wrong",
+        description: "Couldn’t save your role. Try again.",
         variant: "destructive",
       });
-    } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center px-4 py-12">
-      <Card className="w-full max-w-2xl">
-        <CardHeader className="text-center space-y-2">
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <div className="w-8 h-8 rounded-lg gradient-primary flex items-center justify-center">
-              <Zap className="w-4 h-4 text-primary-foreground" />
-            </div>
-            <span className="font-bold text-lg">ScrumFlow</span>
+  const RoleCard = ({ option, featured }: { option: RoleOption; featured?: boolean }) => {
+    const Icon = option.icon;
+    const active = selectedRole === option.role;
+    return (
+      <button
+        type="button"
+        onClick={() => setSelectedRole(option.role)}
+        className={cn(
+          "group relative w-full rounded-2xl border text-left transition-all duration-300",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          featured ? "p-6 md:p-7" : "p-4",
+          active
+            ? "border-primary/60 bg-primary/5 shadow-[0_0_0_1px_hsl(var(--primary)/0.35),0_18px_50px_-24px_hsl(var(--primary)/0.45)]"
+            : "border-border/60 bg-card/40 backdrop-blur-sm hover:-translate-y-0.5 hover:border-primary/25 hover:bg-card/60 hover:shadow-lg dark:border-white/10 dark:bg-card/30",
+        )}
+      >
+        <div className="flex gap-4">
+          <div
+            className={cn(
+              "flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg transition-transform duration-300 group-hover:scale-105",
+              option.accent,
+            )}
+          >
+            <Icon className="h-6 w-6" />
           </div>
-          <CardTitle className="text-2xl">Welcome, {user.fullName}! 👋</CardTitle>
-          <CardDescription>Select your role to get started</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-            {roleOptions.map((option) => (
-              <button
-                key={option.role}
-                onClick={() => setSelectedRole(option.role)}
-                className={`p-4 rounded-lg border-2 transition-all text-left ${
-                  selectedRole === option.role
-                    ? "border-primary bg-primary/5"
-                    : "border-slate-200 " + option.color
-                }`}
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className={cn("font-semibold tracking-tight", featured ? "text-lg" : "text-base")}>
+                {option.title}
+              </h3>
+              <span
+                className={cn(
+                  "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-muted-foreground/30 bg-background/80",
+                )}
               >
-                <div className="flex items-start gap-3">
-                  <div className="text-slate-600 mt-1">{option.icon}</div>
-                  <div className="flex-1">
-                    <h3 className="font-semibold text-slate-900">{option.title}</h3>
-                    <p className="text-sm text-slate-600">{option.description}</p>
-                  </div>
-                  {selectedRole === option.role && (
-                    <div className="w-5 h-5 rounded-full bg-primary flex items-center justify-center mt-1 flex-shrink-0">
-                      <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                      </svg>
-                    </div>
-                  )}
-                </div>
-              </button>
-            ))}
+                {active && (
+                  <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  </svg>
+                )}
+              </span>
+            </div>
+            <p className={cn("text-muted-foreground leading-relaxed", featured ? "text-sm" : "text-xs md:text-sm")}>
+              {option.description}
+            </p>
+          </div>
+        </div>
+      </button>
+    );
+  };
+
+  return (
+    <AuthShell maxWidthClassName="max-w-3xl">
+      <Card
+        className={cn(
+          "w-full animate-slide-in rounded-2xl border border-border/60 bg-card/75 shadow-2xl shadow-primary/5 backdrop-blur-2xl",
+          "dark:border-white/10 dark:bg-card/50",
+        )}
+      >
+        <CardHeader className="space-y-3 pb-2 text-center">
+          <div className="flex justify-center">
+            <AuthBrandLink />
+          </div>
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <CardTitle className="text-2xl font-semibold tracking-tight">Hi {user.fullName.split(" ")[0]}, choose your role</CardTitle>
+          <CardDescription className="text-base">
+            We personalize your dashboard, navigation, and permissions based on this choice.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-8 pt-2">
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Primary roles</p>
+            <div className="grid gap-4 lg:grid-cols-3">
+              {primaryRoles.map((option) => (
+                <RoleCard key={option.role} option={option} featured />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Other</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {secondaryRoles.map((option) => (
+                <RoleCard key={option.role} option={option} />
+              ))}
+            </div>
           </div>
 
           <Button
-            onClick={handleSelectRole}
+            type="button"
+            onClick={handleContinue}
             disabled={!selectedRole || loading}
-            className="w-full"
             size="lg"
+            className="h-12 w-full rounded-xl bg-gradient-to-r from-primary to-primary/90 text-base font-semibold shadow-lg shadow-primary/25 transition-all hover:shadow-primary/40"
           >
-            {loading ? "Setting up..." : "Continue"}
+            {loading ? (
+              "Saving…"
+            ) : (
+              <span className="flex items-center justify-center gap-2">
+                Continue
+                <ArrowRight className="h-4 w-4" />
+              </span>
+            )}
           </Button>
+
+          <p className="text-center text-xs text-muted-foreground">
+            You can update advanced profile details later in{" "}
+            <span className="font-medium text-foreground">Settings</span>.
+          </p>
         </CardContent>
       </Card>
-    </div>
+
+      <p className="mt-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+        <Zap className="h-3.5 w-3.5 text-primary" />
+        ScrumFlow — engineering intelligence for agile teams
+      </p>
+    </AuthShell>
   );
 }

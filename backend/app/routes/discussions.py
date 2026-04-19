@@ -4,11 +4,15 @@ Discussion routes
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
+from fastapi.encoders import jsonable_encoder
 
 from app.database import get_db
 from app.models import User, Discussion, Project
 from app.schemas import DiscussionCreate, DiscussionResponse
 from app.routes.auth import get_current_user
+from app.websockets import manager
+from app.services import NotificationService
+from app.services.pagination import PaginationParams, PaginatedResponse, paginate_query, create_paginated_response
 
 router = APIRouter()
 
@@ -36,6 +40,17 @@ async def create_discussion(
     db.add(db_discussion)
     db.commit()
     db.refresh(db_discussion)
+    
+    # Trigger notification for new discussion
+    NotificationService.trigger_discussion_message_notification(db, db_discussion.id, current_user.id)
+    
+    # Broadcast to websocket
+    await manager.broadcast_discussion_update(
+        project.id, 
+        jsonable_encoder(DiscussionResponse.from_orm(db_discussion)),
+        "discussion_created"
+    )
+    
     return DiscussionResponse.from_orm(db_discussion)
 
 @router.get("/{discussion_id}", response_model=DiscussionResponse)
@@ -76,6 +91,14 @@ async def update_discussion(
     discussion.content = discussion_data.content
     db.commit()
     db.refresh(discussion)
+    
+    # Broadcast to websocket
+    await manager.broadcast_discussion_update(
+        discussion.project_id,
+        jsonable_encoder(DiscussionResponse.from_orm(discussion)),
+        "discussion_updated"
+    )
+    
     return DiscussionResponse.from_orm(discussion)
 
 @router.delete("/{discussion_id}")
@@ -97,13 +120,14 @@ async def delete_discussion(
     db.commit()
     return {"message": "Discussion deleted"}
 
-@router.get("/project/{project_id}", response_model=List[DiscussionResponse])
+@router.get("/project/{project_id}", response_model=PaginatedResponse[DiscussionResponse])
 async def list_project_discussions(
     project_id: int,
+    pagination: PaginationParams = Depends(),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """List all discussions for a project"""
+    """List all discussions for a project with pagination"""
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -111,8 +135,10 @@ async def list_project_discussions(
     if project.created_by != current_user.id and current_user not in project.members:
         raise HTTPException(status_code=403, detail="Not authorized")
     
-    discussions = db.query(Discussion).filter(
-        Discussion.project_id == project_id
-    ).order_by(Discussion.created_at.desc()).all()
+    query = db.query(Discussion).filter(Discussion.project_id == project_id)
     
-    return [DiscussionResponse.from_orm(d) for d in discussions]
+    # Apply pagination
+    paginated_query, pagination_info = paginate_query(query, pagination)
+    discussions = paginated_query.all()
+    
+    return create_paginated_response(discussions, pagination_info)
